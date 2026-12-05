@@ -11,7 +11,7 @@ import { CountryContext } from "contexts/CountryContext";
 import { useCountryData } from "hooks/useCountryData";
 import { useExchangeRates } from "hooks/useExchangeRates";
 import { CountryId } from "types/Country";
-import { getLastWorkingDay } from "utils/dateUtils";
+import { getExchangeRateDateRange } from "utils/dateUtils";
 
 interface CurrencyDataFetcherProps {
   selectedCountry: CountryId;
@@ -33,14 +33,18 @@ export const CurrencyDataFetcher: FunctionComponent<
   const { currency: countryCurrency } = countryData;
 
   const calculationsEndDate = paymentDate ?? endDate;
-  const lastWorkingDay = useMemo(
-    () => (calculationsEndDate ? getLastWorkingDay(calculationsEndDate) : ""),
+  const dateRange = useMemo(
+    () =>
+      calculationsEndDate
+        ? getExchangeRateDateRange(calculationsEndDate)
+        : { startDate: "", endDate: "" },
     [calculationsEndDate],
   );
 
   const { data, isFetching, isError, error, errorUpdatedAt } = useExchangeRates(
     {
-      currencyValueDate: lastWorkingDay,
+      startDate: dateRange.startDate,
+      endDate: dateRange.endDate,
       currency: countryCurrency,
     },
   );
@@ -52,8 +56,7 @@ export const CurrencyDataFetcher: FunctionComponent<
   useEffect(() => {
     if (!calculationsEndDate) return;
 
-    const rate = data?.rates[0];
-    if (!rate) {
+    if (!data) {
       resetCurrencyData();
       return;
     }
@@ -62,7 +65,7 @@ export const CurrencyDataFetcher: FunctionComponent<
       effectiveDate: currencyValueDate,
       mid: currencyValueApi,
       no: currencyTable,
-    } = rate;
+    } = data;
 
     setCurrencyValue(Number(currencyValueApi.toFixed(4)));
     setCurrencyValueDate(new Date(currencyValueDate));

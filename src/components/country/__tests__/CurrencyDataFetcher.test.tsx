@@ -11,14 +11,18 @@ const TestConsumer: FunctionComponent = () => {
   const { currencyValue, currencyTable, isCurrencyDataFetching, setEndDate } =
     useContext(CountryContext);
 
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+
   return (
     <div>
-      <button onClick={() => setEndDate(new Date("2023-05-10"))}>
-        Set May 10
+      <button onClick={() => setEndDate(new Date("2023-04-11"))}>
+        Set Easter Tuesday
       </button>
       <button onClick={() => setEndDate(new Date("2023-05-12"))}>
         Set May 12
       </button>
+      <button onClick={() => setEndDate(tomorrow)}>Set Tomorrow</button>
       <div data-testid="currency-value">{currencyValue}</div>
       <div data-testid="currency-table">{currencyTable ?? ""}</div>
       <div data-testid="is-fetching">{String(isCurrencyDataFetching)}</div>
@@ -56,7 +60,7 @@ describe("CurrencyDataFetcher", () => {
     jest.restoreAllMocks();
   });
 
-  it("populates currency data from API and uses cache when revisiting a date", async () => {
+  it("populates latest published rate before holiday/weekend and caches revisits", async () => {
     const fetchMock = jest
       .fn()
       .mockResolvedValueOnce({
@@ -65,9 +69,14 @@ describe("CurrencyDataFetcher", () => {
           await Promise.resolve({
             rates: [
               {
-                effectiveDate: "2023-05-09",
-                mid: 4.55123,
-                no: "088/A/NBP/2023",
+                effectiveDate: "2023-04-06",
+                mid: 4.68,
+                no: "068/A/NBP/2023",
+              },
+              {
+                effectiveDate: "2023-04-07",
+                mid: 4.69123,
+                no: "069/A/NBP/2023",
               },
             ],
           }),
@@ -89,12 +98,12 @@ describe("CurrencyDataFetcher", () => {
 
     renderFetcher();
 
-    fireEvent.click(screen.getByText("Set May 10"));
+    fireEvent.click(screen.getByText("Set Easter Tuesday"));
     await waitFor(() =>
-      expect(screen.getByTestId("currency-value")).toHaveTextContent("4.5512"),
+      expect(screen.getByTestId("currency-value")).toHaveTextContent("4.6912"),
     );
     expect(screen.getByTestId("currency-table")).toHaveTextContent(
-      "088/A/NBP/2023",
+      "069/A/NBP/2023",
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
@@ -104,15 +113,37 @@ describe("CurrencyDataFetcher", () => {
     );
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
-    // Returning to May 10 should restore cached values without a new network call
-    fireEvent.click(screen.getByText("Set May 10"));
+    // Returning to Easter Tuesday restores cached rate without another network request
+    fireEvent.click(screen.getByText("Set Easter Tuesday"));
     await waitFor(() =>
-      expect(screen.getByTestId("currency-value")).toHaveTextContent("4.5512"),
+      expect(screen.getByTestId("currency-value")).toHaveTextContent("4.6912"),
     );
     expect(screen.getByTestId("currency-table")).toHaveTextContent(
-      "088/A/NBP/2023",
+      "069/A/NBP/2023",
     );
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows error toast and skips network call for a future date", async () => {
+    const toastErrorSpy = jest
+      .spyOn(toast, "error")
+      .mockImplementation(() => "");
+    const consoleErrorSpy = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const fetchMock = jest.fn();
+    global.fetch = fetchMock;
+
+    renderFetcher();
+
+    fireEvent.click(screen.getByText("Set Tomorrow"));
+
+    await waitFor(() => expect(toastErrorSpy).toHaveBeenCalledTimes(1));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId("currency-value")).toHaveTextContent("0");
+    expect(screen.getByTestId("currency-table")).toHaveTextContent("");
+    expect(screen.getByTestId("is-fetching")).toHaveTextContent("false");
+    expect(consoleErrorSpy).toHaveBeenCalled();
   });
 
   it("shows error toast and keeps currency values reset when request fails", async () => {
@@ -131,7 +162,7 @@ describe("CurrencyDataFetcher", () => {
 
     renderFetcher();
 
-    fireEvent.click(screen.getByText("Set May 10"));
+    fireEvent.click(screen.getByText("Set May 12"));
 
     await waitFor(() => expect(toastErrorSpy).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId("currency-value")).toHaveTextContent("0");

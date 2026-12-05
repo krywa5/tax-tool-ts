@@ -1,84 +1,35 @@
-/* eslint-disable max-nested-callbacks */
-import { getLastWorkingDay } from "utils/dateUtils";
+import { formatDateToISO, getExchangeRateDateRange } from "utils/dateUtils";
 
 describe("dateUtils", () => {
-  describe("getLastWorkingDay", () => {
-    describe("should handle simple easy scenario", () => {
-      it.each`
-        inputDate       | expectedDate
-        ${"2023-05-26"} | ${"2023-05-25"}
-        ${"2023-05-10"} | ${"2023-05-09"}
-        ${"2023-04-11"} | ${"2023-04-10"}
-        ${"2022-08-17"} | ${"2022-08-16"}
-        ${"2022-10-13"} | ${"2022-10-12"}
-        ${"2022-11-11"} | ${"2022-11-10"}
-        ${"2021-11-05"} | ${"2021-11-04"}
-        ${"2017-11-11"} | ${"2017-11-10"}
-        ${"2017-11-10"} | ${"2017-11-09"}
-      `(
-        "it should return $expectedDate when input date is $inputDate",
-        ({ inputDate, expectedDate }) => {
-          const date = new Date(inputDate);
-          expect(getLastWorkingDay(date)).toBe(expectedDate);
-        },
-      );
+  describe("formatDateToISO", () => {
+    it("formats date as YYYY-MM-DD with zero-padded month and day", () => {
+      expect(formatDateToISO(new Date(2023, 0, 5))).toBe("2023-01-05");
+      expect(formatDateToISO(new Date(2023, 10, 15))).toBe("2023-11-15");
     });
+  });
 
-    describe("should handle weekend scenario", () => {
-      it.each`
-        inputDate       | expectedDate
-        ${"2023-04-10"} | ${"2023-04-07"}
-        ${"2023-04-09"} | ${"2023-04-07"}
-        ${"2023-05-15"} | ${"2023-05-12"}
-        ${"2022-09-05"} | ${"2022-09-02"}
-        ${"2022-10-31"} | ${"2022-10-28"}
-        ${"2022-03-14"} | ${"2022-03-11"}
-        ${"2022-02-28"} | ${"2022-02-25"}
-        ${"2021-11-29"} | ${"2021-11-26"}
-      `(
-        "it should return $expectedDate when input date is $inputDate",
-        ({ inputDate, expectedDate }) => {
-          const date = new Date(inputDate);
-          expect(getLastWorkingDay(date)).toBe(expectedDate);
-        },
-      );
-    });
+  describe("getExchangeRateDateRange", () => {
+    it.each`
+      inputDate       | expectedStart   | expectedEnd
+      ${"2023-05-10"} | ${"2023-04-29"} | ${"2023-05-09"}
+      ${"2022-10-31"} | ${"2022-10-20"} | ${"2022-10-30"}
+      ${"2024-03-01"} | ${"2024-02-19"} | ${"2024-02-29"}
+      ${"2026-01-01"} | ${"2025-12-21"} | ${"2025-12-31"}
+    `(
+      "returns [$expectedStart, $expectedEnd] for $inputDate",
+      ({ inputDate, expectedStart, expectedEnd }) => {
+        expect(getExchangeRateDateRange(new Date(inputDate))).toEqual({
+          startDate: expectedStart,
+          endDate: expectedEnd,
+        });
+      },
+    );
 
-    describe("should handle poland day off scenario", () => {
-      it.each`
-        inputDate       | expectedDate
-        ${"2023-05-04"} | ${"2023-05-02"}
-        ${"2023-08-16"} | ${"2023-08-14"}
-        ${"2022-11-14"} | ${"2022-11-10"}
-        ${"2022-11-12"} | ${"2022-11-10"}
-        ${"2020-06-12"} | ${"2020-06-10"}
-        ${"2021-06-04"} | ${"2021-06-02"}
-        ${"2022-06-17"} | ${"2022-06-15"}
-      `(
-        "it should return $expectedDate when input date is $inputDate",
-        ({ inputDate, expectedDate }) => {
-          const date = new Date(inputDate);
-          expect(getLastWorkingDay(date)).toBe(expectedDate);
-        },
-      );
-    });
-
-    describe("should handle poland day off and weekend scenario", () => {
-      it.each`
-        inputDate       | expectedDate
-        ${"2019-11-12"} | ${"2019-11-08"}
-        ${"2020-04-14"} | ${"2020-04-10"}
-        ${"2021-05-04"} | ${"2021-04-30"}
-        ${"2022-12-26"} | ${"2022-12-23"}
-        ${"2023-01-09"} | ${"2023-01-05"}
-        ${"2022-04-19"} | ${"2022-04-15"}
-      `(
-        "it should return $expectedDate when input date is $inputDate",
-        ({ inputDate, expectedDate }) => {
-          const date = new Date(inputDate);
-          expect(getLastWorkingDay(date)).toBe(expectedDate);
-        },
-      );
+    it("supports custom lookbackDays", () => {
+      expect(getExchangeRateDateRange(new Date("2023-05-10"), 7)).toEqual({
+        startDate: "2023-05-02",
+        endDate: "2023-05-09",
+      });
     });
   });
 });

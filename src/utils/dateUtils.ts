@@ -1,45 +1,35 @@
-import {
-  daysOffInPoland,
-  irregularDaysOffInPoland,
-} from "assets/data/countries/daysOffInPoland";
+const DEFAULT_EXCHANGE_RATE_LOOKBACK_DAYS = 10;
 
-// I couldn't make use of toISOString() because when timezone changes it returns wrong date (check getLastWorkingDay("2022-10-31"))
-const customToISOString = (date: Date): string => {
+// Avoids Date.prototype.toISOString() because timezone/DST shifts can produce the wrong calendar date
+export const formatDateToISO = (date: Date): string => {
   const year = date.getFullYear();
-  const month =
-    date.getMonth() + 1 <= 9 ? `0${date.getMonth() + 1}` : date.getMonth() + 1;
-  const day = date.getDate() <= 9 ? `0${date.getDate()}` : date.getDate();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 };
 
-const isDayOffInPoland = (date: Date): boolean => {
-  const dayIndex = date.getDay();
-  const dateISOString = date.toISOString();
-  const saturdayIndex = 6;
-  const sundayIndex = 0;
-
-  const isWeekend = dayIndex === saturdayIndex || dayIndex === sundayIndex;
-  const isDayOff =
-    daysOffInPoland.includes(dateISOString.slice(5, 10)) || // check if regular day off
-    irregularDaysOffInPoland.includes(dateISOString.slice(0, 10));
-
-  return isWeekend || isDayOff;
+export const subtractDays = (date: Date, days: number): Date => {
+  const result = new Date(date.getTime());
+  result.setDate(date.getDate() - days);
+  return result;
 };
 
-const getOneDayBefore = (date: Date): Date => {
-  const yesterday = new Date(date.getTime());
-  yesterday.setDate(date.getDate() - 1);
-  return yesterday;
-};
+export interface DateRangeISO {
+  startDate: string;
+  endDate: string;
+}
 
-export const getLastWorkingDay = (date: Date): string => {
-  const dateMinusDay = getOneDayBefore(date);
+export const getExchangeRateDateRange = (
+  referenceDate: Date,
+  lookbackDays = DEFAULT_EXCHANGE_RATE_LOOKBACK_DAYS,
+): DateRangeISO => {
+  const endDate = subtractDays(referenceDate, 1);
+  const startDate = subtractDays(endDate, lookbackDays);
 
-  if (isDayOffInPoland(dateMinusDay)) {
-    return getLastWorkingDay(dateMinusDay);
-  }
-
-  return customToISOString(dateMinusDay);
+  return {
+    startDate: formatDateToISO(startDate),
+    endDate: formatDateToISO(endDate),
+  };
 };
 
 export const daysBetweenDates = (

@@ -1,30 +1,33 @@
 import { useQuery, UseQueryResult } from "@tanstack/react-query";
 import {
+  CurrencyDTO,
   ExchangeRatesError,
   getExchangeRates,
-  NBPFetchDTO,
 } from "infrastructure/services/nbp/api/getExchangeRates";
 
 interface UseExchangeRatesParams {
-  currencyValueDate: string;
+  startDate: string;
+  endDate: string;
   currency: string;
 }
 
 export const exchangeRatesQueryKey = (
   currency: string,
-  currencyValueDate: string,
-): readonly ["exchangeRates", string, string] =>
-  ["exchangeRates", currency.toUpperCase(), currencyValueDate] as const;
+  startDate: string,
+  endDate: string,
+): readonly ["exchangeRates", string, string, string] =>
+  ["exchangeRates", currency.toUpperCase(), startDate, endDate] as const;
 
 export const useExchangeRates = ({
-  currencyValueDate,
+  startDate,
+  endDate,
   currency,
-}: UseExchangeRatesParams): UseQueryResult<NBPFetchDTO> => {
+}: UseExchangeRatesParams): UseQueryResult<CurrencyDTO> => {
   return useQuery({
-    queryKey: exchangeRatesQueryKey(currency, currencyValueDate),
+    queryKey: exchangeRatesQueryKey(currency, startDate, endDate),
     queryFn: async ({ signal }) =>
-      await getExchangeRates(currencyValueDate, currency, signal),
-    enabled: Boolean(currencyValueDate && currency),
+      await getExchangeRates({ startDate, endDate, currency, signal }),
+    enabled: Boolean(startDate && endDate && currency),
     staleTime: Infinity,
     retry: (failureCount, error) => {
       if (
