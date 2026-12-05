@@ -1,15 +1,15 @@
 import React, {
   FunctionComponent,
   PropsWithChildren,
-  useCallback,
   useContext,
   useEffect,
+  useMemo,
 } from "react";
 import { toast } from "react-toastify";
 
 import { CountryContext } from "contexts/CountryContext";
 import { useCountryData } from "hooks/useCountryData";
-import { getExchangeRates } from "infrastructure/services/nbp/api/getExchangeRates";
+import { useExchangeRates } from "hooks/useExchangeRates";
 import { CountryId } from "types/Country";
 import { getLastWorkingDay } from "utils/dateUtils";
 
@@ -32,61 +32,62 @@ export const CurrencyDataFetcher: FunctionComponent<
   const { countryData } = useCountryData(selectedCountry);
   const { currency: countryCurrency } = countryData;
 
-  const updateCurrencyState = useCallback(
-    async (calculationsEndDate: Date) => {
-      try {
-        const response = await getExchangeRates(
-          getLastWorkingDay(calculationsEndDate),
-          countryCurrency,
-        );
-        if (!response) return;
+  const calculationsEndDate = paymentDate ?? endDate;
+  const lastWorkingDay = useMemo(
+    () => (calculationsEndDate ? getLastWorkingDay(calculationsEndDate) : ""),
+    [calculationsEndDate],
+  );
 
-        const {
-          effectiveDate: currencyValueDate,
-          mid: currencyValueApi,
-          no: currencyTable,
-        } = response.rates[0];
-
-        setCurrencyValue(Number(currencyValueApi.toFixed(4)));
-        setCurrencyValueDate(new Date(currencyValueDate));
-        setCurrencyTable(currencyTable);
-      } catch (error) {
-        toast.error(
-          "Wystąpił błąd przy pobieraniu danych waluty. Sprawdź czy masz połączenie z internetem lub czy podane daty są prawidłowe.",
-          {
-            position: "top-center",
-            toastId: "currency-data-error-toast",
-          },
-        );
-        console.error(error);
-      } finally {
-        setIsCurrencyDataFetching(false);
-      }
+  const { data, isFetching, isError, error, errorUpdatedAt } = useExchangeRates(
+    {
+      currencyValueDate: lastWorkingDay,
+      currency: countryCurrency,
     },
-    [
-      countryCurrency,
-      setCurrencyTable,
-      setCurrencyValue,
-      setCurrencyValueDate,
-      setIsCurrencyDataFetching,
-    ],
   );
 
   useEffect(() => {
-    const calculationsEndDate = paymentDate ?? endDate;
-    if (calculationsEndDate) {
-      resetCurrencyData();
-      setIsCurrencyDataFetching(true);
+    setIsCurrencyDataFetching(isFetching);
+  }, [isFetching, setIsCurrencyDataFetching]);
 
-      void updateCurrencyState(calculationsEndDate);
+  useEffect(() => {
+    if (!calculationsEndDate) return;
+
+    const rate = data?.rates[0];
+    if (!rate) {
+      resetCurrencyData();
+      return;
     }
+
+    const {
+      effectiveDate: currencyValueDate,
+      mid: currencyValueApi,
+      no: currencyTable,
+    } = rate;
+
+    setCurrencyValue(Number(currencyValueApi.toFixed(4)));
+    setCurrencyValueDate(new Date(currencyValueDate));
+    setCurrencyTable(currencyTable);
   }, [
-    endDate,
-    paymentDate,
+    calculationsEndDate,
+    data,
     resetCurrencyData,
-    setIsCurrencyDataFetching,
-    updateCurrencyState,
+    setCurrencyTable,
+    setCurrencyValue,
+    setCurrencyValueDate,
   ]);
+
+  useEffect(() => {
+    if (!isError) return;
+
+    toast.error(
+      "Wystąpił błąd przy pobieraniu danych waluty. Sprawdź czy masz połączenie z internetem lub czy podane daty są prawidłowe.",
+      {
+        position: "top-center",
+        toastId: "currency-data-error-toast",
+      },
+    );
+    console.error(error);
+  }, [isError, error, errorUpdatedAt]);
 
   return <>{children}</>;
 };
